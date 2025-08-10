@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Man Cave Scoreboard</title>
+<style>
+  :root{
+    --bg:#000;
+    --panel:#111;
+    --accent:#0f8;
+    --muted:#9aa;
+  }
+  html,body{height:100%;margin:0;background:var(--bg);color:#fff;font-family:Inter,Segoe UI,Arial,sans-serif}
+  .wrap{box-sizing:border-box;padding:24px;height:100%;display:flex;flex-direction:column;gap:18px}
+  header{display:flex;align-items:center;justify-content:space-between}
+  h1{margin:0;font-size:28px}
+  .subtitle{color:var(--muted);font-size:14px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:18px;align-items:start}
+  .game{
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius:12px;padding:18px;border:1px solid rgba(255,255,255,0.04);
+    display:flex;flex-direction:column;justify-content:space-between;height:220px;
+  }
+  .league{font-size:13px;color:var(--muted);margin-bottom:6px}
+  .teams{display:flex;justify-content:space-between;align-items:center}
+  .team{width:45%;display:flex;flex-direction:column}
+  .team .name{font-size:20px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .score{font-size:68px;font-weight:900;line-height:1}
+  .meta{margin-top:8px;color:var(--muted);font-weight:600}
+  footer{margin-top:auto;padding-top:8px;border-top:1px solid rgba(255,255,255,0.03);display:flex;justify-content:space-between;align-items:center}
+  .clock{font-size:18px;color:var(--muted)}
+  .small-note{font-size:13px;color:var(--muted)}
+  @media (max-width:600px){
+    .score{font-size:44px}
+    .game{height:180px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Man Cave Scoreboard</h1>
+      <div class="subtitle">Big-screen scoreboard — updates from scores.json</div>
+    </div>
+    <div class="small-note">Auto-refresh every 60s</div>
+  </header>
+
+  <div id="board" class="grid">
+    <!-- Games will be injected here -->
+  </div>
+
+  <footer>
+    <div class="clock" id="now">--:--</div>
+    <div class="small-note">Hosted on GitHub Pages</div>
+  </footer>
+</div>
+
+<script>
+/* CONFIG */
+const DATA_URL = 'scores.json'; // file in your repo (same folder as index.html)
+const REFRESH_MS = 60_000; // refresh every 60 seconds
+
+/* Helpers */
+function el(tag, cls, html){ const e=document.createElement(tag); if(cls) e.className=cls; if(html!==undefined) e.innerHTML=html; return e; }
+
+function renderGame(g){
+  const card = el('div','game');
+  card.appendChild(el('div','league', g.league || ''));
+  const teams = el('div','teams');
+  const home = el('div','team');
+  home.appendChild(el('div','name', g.home || 'Home'));
+  home.appendChild(el('div','meta', g.homeSub || ''));
+  const away = el('div','team');
+  away.appendChild(el('div','name', g.away || 'Away'));
+  away.appendChild(el('div','meta', g.awaySub || ''));
+
+  teams.appendChild(home);
+  teams.appendChild(el('div','score', `${g.homeScore ?? ''} - ${g.awayScore ?? ''}`));
+  teams.appendChild(away);
+
+  card.appendChild(teams);
+  const detail = el('div','meta', g.status ? `${g.status} • ${g.time ?? ''}` : (g.startTime ?? ''));
+  card.appendChild(detail);
+  return card;
+}
+
+async function loadAndRender(){
+  try{
+    const res = await fetch(DATA_URL + '?_='+Date.now());
+    if(!res.ok) throw new Error('File load error');
+    const data = await res.json();
+    const board = document.getElementById('board');
+    board.innerHTML = '';
+    if(!Array.isArray(data) || data.length===0){
+      board.innerHTML = '<div style="color:var(--muted);font-size:18px">No games to display right now.</div>';
+      return;
+    }
+    for(const g of data){
+      board.appendChild(renderGame(g));
+    }
+  }catch(err){
+    console.error(err);
+    document.getElementById('board').innerHTML = '<div style="color:var(--muted);font-size:18px">Unable to load data. Check scores.json</div>';
+  }
+}
+
+/* Clock */
+function updateClock(){
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2,'0');
+  const mm = String(now.getMinutes()).padStart(2,'0');
+  document.getElementById('now').textContent = `${hh}:${mm}`;
+}
+
+/* Init */
+loadAndRender();
+updateClock();
+setInterval(loadAndRender, REFRESH_MS);
+setInterval(updateClock, 1000);
+</script>
+
+</body>
+</html>
